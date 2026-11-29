@@ -1,8 +1,15 @@
 # fastapi-observability-stack
 
+[![CI](https://github.com/JuanDiegoPenaMayorga/fastapi-observability-stack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JuanDiegoPenaMayorga/fastapi-observability-stack/actions/workflows/ci.yml?query=branch%3Amain)
+
 ## Overview
 
 This repository is a small FastAPI application packaged with Prometheus scraping and a pre-provisioned Grafana dashboard so you can study how request counters, error counters and latency histograms flow from middleware into Prometheus and onto graphs without wiring everything by hand each time, and the demo API keeps items in an in-memory store that disappears when the process restarts which is intentional for a metrics-focused example rather than a production data layer.
+
+- RED-style HTTP observability with request, error and latency metrics.
+- Pre-provisioned Prometheus datasource and Grafana dashboard with no manual UI setup.
+- Tested `High5xxErrorRate` alert with traffic thresholds to reduce low-volume noise.
+- CI validation for the FastAPI application, Prometheus configuration and rules, and Docker build.
 
 ## Architecture
 
