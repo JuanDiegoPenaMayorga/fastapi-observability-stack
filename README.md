@@ -109,7 +109,7 @@ Set-Location fastapi-observability-stack
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pip install pytest httpx ruff
+pip install pytest httpx2 ruff
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -168,7 +168,7 @@ The histogram uses sub-millisecond buckets up to one second which suits a local 
 
 ## Monitoring and observability
 
-Prometheus 3.13.4 scrapes every five seconds according to `monitoring/prometheus.yml`, loads recording and alerting rules from `monitoring/alert.rules.yml`, and registers two jobs named `prometheus` and `app` where the latter targets `app:8000` with `metrics_path` `/metrics`.
+Prometheus 3.13.4 scrapes every five seconds according to `monitoring/prometheus.yml`, loads alerting rules from `monitoring/alert.rules.yml`, and registers two jobs named `prometheus` and `app` where the latter targets `app:8000` with `metrics_path` `/metrics`.
 
 Grafana 12.3.2 mounts provisioning that points the default Prometheus datasource at `http://prometheus:9090` and loads a dashboard file into the `FastAPI` folder with refresh every five seconds, and the dashboard titled FastAPI Observability includes:
 
@@ -182,7 +182,19 @@ Grafana 12.3.2 mounts provisioning that points the default Prometheus datasource
 
 *Grafana dashboard showing HTTP traffic, errors and p95 latency*
 
-Alert rule `High5xxErrorRate` in group `fastapi_alerts` fires when the ratio of 5xx errors to total requests exceeds five percent for thirty seconds while traffic stays above a small floor, and the rule includes annotations with a humanized percentage placeholder for operators reading Alertmanager or the Prometheus UI.
+## Alerting
+
+Prometheus loads the `High5xxErrorRate` alert from `monitoring/alert.rules.yml`. The alert enters the firing state when the ratio of 5xx errors to total HTTP requests exceeds 5%, the total request rate remains above 0.1 requests per second, and the condition persists for 30 seconds. The rule is labelled with `severity: critical`.
+
+The rule is covered by deterministic tests in `monitoring/alert.rules.test.yml` with three scenarios:
+
+- Approximately 2% 5xx errors under active traffic: the alert must not fire.
+- 10% 5xx errors under active traffic: the alert must fire.
+- 50% errors under very low traffic: the alert must not fire, avoiding noise when request volume is too low.
+
+The loaded rule and its current state can be inspected from the Alerts page in the Prometheus UI. Alertmanager is not included in this stack.
+
+The alert tests use synthetic Prometheus series rather than requiring the demo API to expose an endpoint that intentionally returns HTTP 500 responses. This keeps failure injection out of the application while still validating the alert expression, traffic threshold and firing behavior.
 
 You can validate Prometheus config and rule tests the same way CI does, and those commands need Docker on the host.
 
@@ -208,7 +220,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace --entrypoint promtool `
 
 ## Running tests
 
-Tests live under `tests/` and use `fastapi.testclient.TestClient` with HTTPX underneath, and each items test resets the in-memory store through an autouse fixture so order does not leak state.
+Tests live under `tests/` and use `fastapi.testclient.TestClient` with `httpx2` underneath, and each items test resets the in-memory store through an autouse fixture so order does not leak state.
 
 ### Linux or macOS
 
@@ -259,7 +271,7 @@ Workflow `.github/workflows/ci.yml` runs on pushes and pull requests targeting `
 ├── Dockerfile
 ├── requirements.txt          # unpinned runtime deps for simple installs
 ├── requirements.lock.txt     # pinned deps used in Docker and CI
-├── requirements-dev.txt      # lockfile plus pytest, httpx, ruff
+├── requirements-dev.txt      # lockfile plus pytest, httpx2, ruff
 └── .env.example
 ```
 
